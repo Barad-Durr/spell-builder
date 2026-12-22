@@ -26,7 +26,7 @@ uint64_t SpellProcessor::newSeed()
 sb::SpellRequest SpellProcessor::requestFor(int tier, uint64_t seed) const
 {
     sb::SpellRequest q;
-    q.school = school; q.form = spell; q.tier = tier;
+    q.school = school; q.power = power; q.tier = tier;
     q.weight = weight; q.character = character; q.seed = seed;
     return q;
 }
@@ -68,7 +68,7 @@ void SpellProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBu
         const auto m = meta.getMessage();
         if (!m.isNoteOn()) continue;
         const int pc = m.getNoteNumber() % 12;
-        const int k = pc == 0 ? 0 : (pc == 4 ? 2 : 1); // C = QUICK, E = ULTIMATE, every other key = NORMAL
+        const int k = pc == 0 ? 0 : (pc == 4 ? 2 : 1); // C = SHORT, E = LONG, every other key = MEDIUM
         if (const auto* s = midiSlot[(size_t) k].load())
             startVoice(s, juce::jlimit(0.1f, 1.0f, m.getFloatVelocity() * 1.2f), k);
     }
@@ -149,11 +149,11 @@ void SpellProcessor::setSchool(int s)
     knobsChanged();
 }
 
-void SpellProcessor::setSpell(int f)
+void SpellProcessor::setPower(int p)
 {
-    f = (f % 6 + 6) % 6;
-    if (f == spell) return;
-    spell = f;
+    p = p > 0 ? 1 : 0;
+    if (p == power) return;
+    power = p;
     knobsChanged();
 }
 
@@ -283,7 +283,8 @@ void SpellProcessor::removeLane(int i)
     ++version;
 }
 
-void SpellProcessor::setLaneOffset(int i, double sec) { std::lock_guard<std::mutex> l(dataLock); if (i >= 0 && i < kLanes) lanes[(size_t) i].offset = juce::jlimit(0.0, 6.5, sec); ++version; }
+void SpellProcessor::clearCombo() { for (int i = 0; i < kLanes; ++i) removeLane(i); }
+void SpellProcessor::setLaneOffset(int i, double sec) { std::lock_guard<std::mutex> l(dataLock); if (i >= 0 && i < kLanes) lanes[(size_t) i].offset = juce::jlimit(0.0, kMaxOffset, sec); ++version; }
 void SpellProcessor::setLaneVol(int i, float db) { std::lock_guard<std::mutex> l(dataLock); if (i >= 0 && i < kLanes) lanes[(size_t) i].volDb = juce::jlimit(-30.0f, 6.0f, db); ++version; }
 void SpellProcessor::setLaneMute(int i, bool m) { std::lock_guard<std::mutex> l(dataLock); if (i >= 0 && i < kLanes) lanes[(size_t) i].mute = m; ++version; }
 void SpellProcessor::setLaneSolo(int i, bool s) { std::lock_guard<std::mutex> l(dataLock); if (i >= 0 && i < kLanes) lanes[(size_t) i].solo = s; ++version; }
@@ -384,12 +385,13 @@ bool SpellProcessor::writeWav(const juce::File& f, const std::vector<float>& l, 
 
 static juce::String shortId(uint64_t seed) { return juce::String::toHexString((int) (seed & 0xffff)).paddedLeft('0', 4).toUpperCase(); }
 
+juce::String SpellProcessor::fileBase(const sb::SpellRequest& q) { return soundName(q) + "_" + tierName(q.tier) + "_" + shortId(q.seed); }
+
 juce::File SpellProcessor::exportSlot(int k)
 {
     const auto s = getSlot(k);
     if (!s.snd) return {};
-    const juce::String name = juce::String(sb::SpellRenderer::spellName(s.req.school, s.req.form)) + "_" + tierName(s.req.tier) + "_" + shortId(s.req.seed);
-    const juce::File f = uniqueFile(name);
+    const juce::File f = uniqueFile(fileBase(s.req));
     return writeWav(f, s.snd->L, s.snd->R, s.snd->sr) ? f : juce::File();
 }
 
@@ -405,8 +407,8 @@ juce::Array<juce::File> SpellProcessor::exportPhases(int k)
     juce::Array<juce::File> out;
     const auto s = getSlot(k);
     if (!s.snd) return out;
-    static const char* nm[4] = { "1_Charge", "2_Cast", "3_Flight", "4_Impact" };
-    const juce::String base = juce::String(sb::SpellRenderer::spellName(s.req.school, s.req.form)) + "_" + tierName(s.req.tier) + "_" + shortId(s.req.seed) + "_";
+    static const char* nm[4] = { "1_Charge", "2_Cast", "3_Body", "4_Tail" };
+    const juce::String base = fileBase(s.req) + "_";
     for (int p = 0; p < sb::NumStems; ++p)
     {
         const auto& l = s.snd->sL[(size_t) p]; const auto& r = s.snd->sR[(size_t) p];
@@ -424,24 +426,31 @@ juce::File SpellProcessor::exportLoop(int k, double seconds)
     sb::SpellRenderer r(renderSr);
     const auto snd = r.renderLoop(s.snd ? s.req : requestFor(k, seeds[(size_t) k]), seconds);
     const auto& q = s.snd ? s.req : requestFor(k, seeds[(size_t) k]);
-    const juce::File f = uniqueFile(juce::String(sb::SpellRenderer::spellName(q.school, q.form)) + "_" + tierName(q.tier) + "_Loop_" + shortId(q.seed));
+    const juce::File f = uniqueFile(fileBase(q) + "_Loop");
     return writeWav(f, snd.L, snd.R, snd.sr) ? f : juce::File();
 }
 
-void SpellProcessor::exportVariationsAsync(int k, int count, std::function<void(int, int, bool)> progress)
+void SpellProcessor::exportVariationsAsync(int k, int count, std::function<void(int, int, bool, juce::File)> progress)
 {
-    const auto base = requestFor(k, 0);
+    const auto s = getSlot(k);
+    const auto base = s.snd ? s.req : requestFor(k, seeds[(size_t) juce::jlimit(0, 2, k)]);
     const double sr = renderSr;
-    pool.addJob([this, base, sr, count, progress]()
+    const juce::String name = fileBase(base).replaceCharacter(' ', '_');
+    juce::File dir = getExportFolder().getChildFile(name + "_x" + juce::String(count));
+    for (int i = 2; dir.exists() && i < 10000; ++i) dir = getExportFolder().getChildFile(name + "_x" + juce::String(count) + "_" + juce::String(i));
+    dir.createDirectory();
+    pool.addJob([this, base, sr, count, progress, name, dir]()
     {
+        bool ok = dir.isDirectory();
         for (int i = 0; i < count; ++i)
         {
-            sb::SpellRequest q = base; q.seed = newSeed();
+            if (auto* job = juce::ThreadPoolJob::getCurrentThreadPoolJob()) if (job->shouldExit()) return; // the plugin is being closed
+            sb::SpellRequest q = base; q.micro = i; // 0 is the very sound you hear, 1.. are its close relatives
             sb::SpellRenderer r(sr);
             const auto snd = r.render(q);
-            const juce::File f = uniqueFile(juce::String(sb::SpellRenderer::spellName(q.school, q.form)) + "_" + tierName(q.tier) + "_Var" + juce::String(i + 1).paddedLeft('0', 2) + "_" + shortId(q.seed));
-            writeWav(f, snd.L, snd.R, snd.sr);
-            juce::MessageManager::callAsync([progress, i, count]() { progress(i + 1, count, i + 1 == count); });
+            ok = writeWav(dir.getChildFile(name + "_" + juce::String(i + 1).paddedLeft('0', 2) + ".wav"), snd.L, snd.R, snd.sr) && ok;
+            const bool last = i + 1 == count;
+            juce::MessageManager::callAsync([progress, i, count, last, ok, dir]() { progress(i + 1, count, last, ok ? dir : juce::File()); });
         }
     });
 }
@@ -471,7 +480,7 @@ juce::Array<juce::File> SpellProcessor::exportComboLayers()
         const float g = juce::Decibels::decibelsToGain(x.volDb);
         const size_t o = (size_t) std::lround(x.offset * sr);
         for (size_t k = 0; k < x.snd->L.size() && o + k < total; ++k) { l[o + k] = x.snd->L[k] * g; r[o + k] = x.snd->R[k] * g; }
-        const juce::File f = uniqueFile("Spell_Combo_Layer" + juce::String(i + 1) + "_" + sb::SpellRenderer::spellName(x.req.school, x.req.form) + "_" + tierName(x.req.tier));
+        const juce::File f = uniqueFile("Spell_Combo_Layer" + juce::String(i + 1) + "_" + soundName(x.req) + "_" + tierName(x.req.tier));
         if (writeWav(f, l, r, sr)) out.add(f);
     }
     return out;
@@ -482,8 +491,8 @@ void SpellProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     juce::XmlElement x("SpellBuilder");
     std::lock_guard<std::mutex> l(dataLock);
-    x.setAttribute("v", 1);
-    x.setAttribute("school", school); x.setAttribute("spell", spell);
+    x.setAttribute("v", 2);
+    x.setAttribute("school", school); x.setAttribute("power", power);
     x.setAttribute("weight", (double) weight); x.setAttribute("character", (double) character);
     for (int k = 0; k < 3; ++k) x.setAttribute("seed" + juce::String(k), juce::String::toHexString((juce::int64) seeds[(size_t) k]));
     x.setAttribute("folder", exportFolder.getFullPathName());
@@ -493,7 +502,7 @@ void SpellProcessor::getStateInformation(juce::MemoryBlock& destData)
         auto* e = x.createNewChildElement("Lane");
         e->setAttribute("used", ln.used ? 1 : 0);
         if (!ln.used) continue;
-        e->setAttribute("school", ln.req.school); e->setAttribute("form", ln.req.form); e->setAttribute("tier", ln.req.tier);
+        e->setAttribute("school", ln.req.school); e->setAttribute("power", ln.req.power); e->setAttribute("tier", ln.req.tier);
         e->setAttribute("weight", ln.req.weight); e->setAttribute("character", ln.req.character);
         e->setAttribute("seed", juce::String::toHexString((juce::int64) ln.req.seed));
         e->setAttribute("offset", ln.offset); e->setAttribute("vol", (double) ln.volDb);
@@ -510,7 +519,7 @@ void SpellProcessor::setStateInformation(const void* data, int sizeInBytes)
     {
         std::lock_guard<std::mutex> l(dataLock);
         school = juce::jlimit(0, 7, x->getIntAttribute("school", school));
-        spell = juce::jlimit(0, 5, x->getIntAttribute("spell", spell));
+        power = juce::jlimit(0, 1, x->getIntAttribute("power", 0));
         weight = (float) juce::jlimit(0.0, 1.0, x->getDoubleAttribute("weight", weight));
         character = (float) juce::jlimit(0.0, 1.0, x->getDoubleAttribute("character", character));
         for (int k = 0; k < 3; ++k)
@@ -529,10 +538,10 @@ void SpellProcessor::setStateInformation(const void* data, int sizeInBytes)
             ln.used = e->getIntAttribute("used") != 0;
             if (ln.used)
             {
-                ln.req.school = e->getIntAttribute("school"); ln.req.form = e->getIntAttribute("form"); ln.req.tier = e->getIntAttribute("tier");
+                ln.req.school = e->getIntAttribute("school"); ln.req.power = e->getIntAttribute("power", 0); ln.req.tier = e->getIntAttribute("tier");
                 ln.req.weight = e->getDoubleAttribute("weight", 0.5); ln.req.character = e->getDoubleAttribute("character", 0.4);
                 ln.req.seed = (uint64_t) e->getStringAttribute("seed").getHexValue64();
-                ln.offset = e->getDoubleAttribute("offset"); ln.volDb = (float) e->getDoubleAttribute("vol");
+                ln.offset = juce::jlimit(0.0, kMaxOffset, e->getDoubleAttribute("offset")); ln.volDb = (float) e->getDoubleAttribute("vol");
                 ln.mute = e->getIntAttribute("mute") != 0; ln.solo = e->getIntAttribute("solo") != 0;
             }
             ++i;

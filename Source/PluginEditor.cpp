@@ -6,20 +6,22 @@ namespace lay
 // main page (design units, 1440 x 900)
 constexpr float PX = 924, PY = 34, PW = 486;
 constexpr float CXP = PX + PW / 2;
-constexpr float SEL_Y = 196, SEL_H = 124;
-constexpr float KNY = 394, KNW = PX + 22 + 110, KNC = PX + PW - 22 - 110, KR = 36;
-constexpr float CAST_Y = 498;
-constexpr float SLOT_Y = 586, SLOT_W = 140, SLOT_H = 180;
+constexpr float SEL_Y = 192, SEL_H = 72, SWW = 218;
+inline float swX(int k) { return k == 0 ? PX + 20 : PX + PW - 20 - SWW; }
+constexpr float KNY = 342, KNW = PX + 22 + 110, KNC = PX + PW - 22 - 110, KR = 36;
+constexpr float CAST_Y = 444;
+constexpr float SLOT_Y = 534, SLOT_W = 140, SLOT_H = 238;
 inline float slotX(int k) { return PX + 22 + (float) k * (SLOT_W + 11); }
 constexpr float BTN_Y = SLOT_Y + 132, BTN_R = 13;
 constexpr float OFFS[4] = { -45, -15, 15, 45 };
 constexpr float BOT_Y = 786;
 constexpr float MED_X = 468, MED_Y = 452, MED_S = 836.0f / 1800.0f;
 // combo page
-constexpr float HX = 50, HW = 214, TX0 = 280, TX1 = 1388, LY0 = 162, LH = 142, LG = 10, SEC = 7.0f;
+constexpr float HX = 50, HW = 214, TX0 = 280, TX1 = 1388, LY0 = 162, LH = 142, LG = 10;
+constexpr float RUL_Y = 122, ST_M = 30, ST_S = 67, ST_X = 104, ST_Y = 96;
 inline float laneY(int i) { return LY0 + (float) i * (LH + LG); }
-inline float tx(double t) { return TX0 + (TX1 - TX0) * (float) (t / SEC); }
 }
+float SpellEditor::tx(double t) const { return lay::TX0 + (lay::TX1 - lay::TX0) * (float) (t / viewSecs()); }
 
 static const char* kSchoolTitle[8] = { "PYROMANCY", "STORMCALLING", "ARCANA", "DIVINITY", "CRYOMANCY", "GEOMANCY", "NECROMANCY", "DRUIDRY" };
 static const char* kSchoolKey[8] = { "FIRE", "LIGHTNING", "ARCANE", "HOLY", "ICE", "EARTH", "DARK", "NATURE" };
@@ -112,70 +114,6 @@ void SpellEditor::glowPath(juce::Graphics& g, const juce::Path& p, juce::Colour 
     }
     g.setColour(c.interpolatedWith(juce::Colours::white, 0.3f));
     g.fillPath(q);
-}
-
-// the six form icons, the same drawings as on the rendered skin
-juce::Path SpellEditor::formIcon(int form, float x, float y, float s, bool& filledParts, juce::Path& filled) const
-{
-    juce::Path p; filled.clear(); filledParts = false;
-    auto P = [&](float dx, float dy) { return juce::Point<float>(x + dx * s, y + dy * s); };
-    switch (form)
-    {
-        case sb::PROJECTILE:
-            filled.addEllipse(P(12, 0).x - 9 * s, P(12, 0).y - 9 * s, 18 * s, 18 * s); filledParts = true;
-            for (auto dl : { std::pair<float, float> { -7.0f, 16.0f }, { 0.0f, 24.0f }, { 7.0f, 16.0f } })
-            { p.startNewSubPath(P(-2, dl.first)); p.lineTo(P(-2 - dl.second, dl.first)); }
-            break;
-        case sb::INSTANT:
-            p.startNewSubPath(P(2, -20)); p.lineTo(P(-5, -3)); p.lineTo(P(3, -3)); p.lineTo(P(-3, 12));
-            p.startNewSubPath(P(-22, 16)); p.lineTo(P(22, 16));
-            for (float a : { -150.0f, -120.0f, -60.0f, -30.0f })
-            {
-                const float r = juce::degreesToRadians(a);
-                p.startNewSubPath(P(-3 + 8 * std::cos(r), 14 + 8 * std::sin(r))); p.lineTo(P(-3 + 14 * std::cos(r), 14 + 14 * std::sin(r)));
-            }
-            break;
-        case sb::NOVA:
-            filled.addEllipse(x - 4 * s, y - 4 * s, 8 * s, 8 * s); filledParts = true;
-            p.addEllipse(x - 10 * s, y - 10 * s, 20 * s, 20 * s);
-            p.addEllipse(x - 17 * s, y - 17 * s, 34 * s, 34 * s);
-            for (int k = 0; k < 16; ++k)
-            {
-                const float a0 = juce::MathConstants<float>::twoPi * (float) k / 16.0f, a1 = a0 + 0.2f;
-                p.startNewSubPath(x + 23 * s * std::cos(a0), y + 23 * s * std::sin(a0));
-                p.lineTo(x + 23 * s * std::cos(a1), y + 23 * s * std::sin(a1));
-            }
-            break;
-        case sb::BEAM:
-            filled.addEllipse(P(-20, 0).x - 5 * s, P(-20, 0).y - 5 * s, 10 * s, 10 * s); filledParts = true;
-            filled.addRectangle(P(-14, -2).x, P(-14, -2).y, 38 * s, 4 * s);
-            for (int sg : { -1, 1 })
-            {
-                p.startNewSubPath(P(-14, 0));
-                for (int t = 1; t < 20; ++t) p.lineTo(P(-14 + (float) t * 2, (float) sg * (3.0f + 2.5f * std::sin((float) t * 1.3f))));
-            }
-            break;
-        case sb::AURA:
-            p.startNewSubPath(P(0, -20)); p.cubicTo(P(12, -14), P(17, -14), P(17, -14)); p.lineTo(P(17, 0));
-            p.cubicTo(P(17, 10), P(8, 17), P(0, 21)); p.cubicTo(P(-8, 17), P(-17, 10), P(-17, 0));
-            p.lineTo(P(-17, -14)); p.cubicTo(P(-17, -14), P(-12, -14), P(0, -20)); p.closeSubPath();
-            p.startNewSubPath(P(-7, 3)); p.lineTo(P(0, -5)); p.lineTo(P(7, 3));
-            p.startNewSubPath(P(-7, 10)); p.lineTo(P(0, 2)); p.lineTo(P(7, 10));
-            break;
-        default: // summon
-        {
-            p.addEllipse(P(-22, 10 - 8.4f).x, P(-22, 10 - 8.4f).y, 44 * s, 16.8f * s);
-            juce::Point<float> pts[5];
-            for (int k = 0; k < 5; ++k)
-            {
-                const float a = juce::degreesToRadians(-90.0f + 144.0f * (float) k);
-                pts[k] = P(16 * std::cos(a), -6 + 12 * std::sin(a));
-            }
-            p.startNewSubPath(pts[0]); for (int k = 1; k < 5; ++k) p.lineTo(pts[k]); p.closeSubPath();
-            break;
-        }
-    }
-    return p;
 }
 
 // ------------------------------------------------------------------ waveforms (computed once per sound)
@@ -284,7 +222,7 @@ void SpellEditor::drawMain(juce::Graphics& g)
 {
     using namespace lay;
     const auto c = acc();
-    const int school = proc.getSchool(), form = proc.getSpell();
+    const int school = proc.getSchool();
     // hovered sector of the seal
     if (hover >= H_SECTOR && hover < H_SECTOR + 8 && hover - H_SECTOR != school)
     {
@@ -294,19 +232,16 @@ void SpellEditor::drawMain(juce::Graphics& g)
         g.setColour(accOf(i).withAlpha(0.13f)); g.fillPath(seg);
         g.setColour(accOf(i).withAlpha(0.45f)); g.strokePath(seg, juce::PathStrokeType(1.2f));
     }
-    // spell: icon + name + form
+    // SPELL | ULTIMATE
+    for (int k = 0; k < 2; ++k)
     {
-        bool hasFill = false; juce::Path fill;
-        const juce::Path ic = formIcon(form, CXP, SEL_Y + 36, 1.05f, hasFill, fill);
-        glowPath(g, ic, c, 3.0f, false, 2.4f);
-        if (hasFill) glowPath(g, fill, c, 3.0f, true);
-        const juce::String nm = juce::String(sb::SpellRenderer::spellName(school, form)).toUpperCase();
-        glowText(g, nm, CXP, SEL_Y + 88, nm.length() < 13 ? 28.0f : 24.0f, c, 4.0f, 0.09f);
-        g.setColour(juce::Colour::fromFloatRGBA(0.82f, 0.80f, 0.76f, 1.0f));
-        g.setFont(cinzel(10.5f * 1.28f, 0.2f));
-        g.drawText(juce::String(sb::SpellRenderer::formName(form)).toUpperCase() + "   " + juce::String(form + 1) + " / 6",
-                   juce::Rectangle<float>(CXP - 150, SEL_Y + 97, 300, 18), juce::Justification::centred, false);
-        for (int k = 0; k < 2; ++k) if (hover == H_PREV + k) drawStudGlow(g, k == 0 ? PX + 58 : PX + PW - 58, SEL_Y + SEL_H / 2, 24, c, 1.0f);
+        const juce::Rectangle<float> r(swX(k) + 11, SEL_Y + 11, SWW - 22, SEL_H - 22);
+        const bool on = proc.getPower() == k, h = hover == H_POWER + k;
+        if (on || h) { juce::Path b; b.addRoundedRectangle(r, 5); g.setColour(c.withAlpha(on ? 0.13f : 0.06f)); g.fillPath(b); glowPath(g, b, c.withAlpha(on ? 1.0f : 0.5f), on ? 3.0f : 1.0f, false, on ? 1.5f : 1.0f); }
+        const auto dim = juce::Colour(128, 126, 120);
+        glowText(g, k == 0 ? "SPELL" : "ULTIMATE", r.getCentreX(), SEL_Y + 40, 19.0f, on ? c : dim, on ? 3.5f : 0.0f, 0.14f);
+        g.setFont(cinzel(8.0f * 1.28f, 0.14f)); g.setColour(on ? juce::Colour(205, 202, 194) : juce::Colour(110, 108, 104));
+        g.drawText(k == 0 ? "ORDINARY SKILL" : "BIGGER AND HEAVIER", juce::Rectangle<float>(r.getX(), SEL_Y + 45, r.getWidth(), 13), juce::Justification::centred, false);
     }
     // knobs
     drawKnobValue(g, KNW, KNY, KR, proc.getWeight(), c);
@@ -356,6 +291,16 @@ void SpellEditor::drawMain(juce::Graphics& g)
             const int code = (j == 0 ? H_SLOT_PLAY : j == 1 ? H_SLOT_NEW : j == 2 ? H_SLOT_DRAG : H_SLOT_ADD) + k;
             if (hover == code) drawStudGlow(g, sx + SLOT_W / 2 + OFFS[j], BTN_Y, BTN_R + 1, c, pressed == code ? 1.0f : 0.75f);
         }
+        {   // ten close variations
+            const juce::Rectangle<float> vr(sx + 20, SLOT_Y + 183, SLOT_W - 40, 34);
+            if (varsDone >= 0 && varsSlot == k)
+            {
+                g.setColour(juce::Colour(24, 24, 27)); g.fillRoundedRectangle(vr, 3);
+                g.setColour(c.withAlpha(0.35f)); g.fillRoundedRectangle(vr.withWidth(vr.getWidth() * (float) varsDone / (float) juce::jmax(1, varsTotal)), 3);
+                glowText(g, juce::String(varsDone) + " / " + juce::String(varsTotal), vr.getCentreX(), vr.getY() + 22, 12.0f, c, 2.0f, 0.1f);
+            }
+            else if (hover == H_SLOT_VARS + k) { juce::Path b; b.addRoundedRectangle(vr.expanded(1), 4); g.setColour(c.withAlpha(0.08f)); g.fillPath(b); glowPath(g, b, c, 2.0f, false, 1.2f); }
+        }
         if (hover == H_SLOT_WAVE + k) { g.setColour(c.withAlpha(0.06f)); g.fillRoundedRectangle(wr.expanded(4), 4); }
     }
     // bottom: combo counter, button hovers
@@ -371,6 +316,8 @@ void SpellEditor::drawMain(juce::Graphics& g)
             }
     }
     if (advOpen) drawAdvanced(g);
+    g.setFont(cinzel(8.5f * 1.28f, 0.14f)); g.setColour(juce::Colour(105, 103, 98));
+    g.drawText("BUILD 2", juce::Rectangle<float>(164, 861, 90, 14), juce::Justification::centredLeft, false);
     // status line (bottom left, above the hint)
     if (status.isNotEmpty())
     {
@@ -408,12 +355,12 @@ void SpellEditor::drawAdvanced(juce::Graphics& g)
         else { g.setFont(cinzel(11.0f * 1.28f, 0.15f)); g.setColour(juce::Colour(190, 188, 180)); g.drawText(SpellProcessor::tierName(k).toUpperCase(), r, juce::Justification::centred, false); }
     }
     struct Item { int code; const char* title; juce::String sub; };
-    juce::String varsSub = varsDone >= 0 && varsDone < varsTotal ? juce::String("saving ") + juce::String(varsDone) + " of " + juce::String(varsTotal) + "..." : juce::String("ten new takes of this sound, one file each");
+    juce::String varsSub = varsDone >= 0 && varsDone < varsTotal ? juce::String("saving ") + juce::String(varsDone) + " of " + juce::String(varsTotal) + "..." : juce::String("ten close takes of the same sound, for FMOD and Wwise");
     const Item items[4] = {
-        { H_ADV_PHASES, "SAVE THE PHASES", "charge, cast, flight and impact as separate files" },
+        { H_ADV_PHASES, "SAVE THE PHASES", "charge, cast, body and tail as separate files" },
         { H_ADV_VARS, "SAVE 10 VARIATIONS", varsSub },
-        { H_ADV_LOOP, "SAVE A SEAMLESS LOOP", "4 second loop of the flight, beam or aura" },
-        { H_ADV_ALL, "SAVE ALL THREE", "quick, normal and ultimate at once" } };
+        { H_ADV_LOOP, "SAVE A SEAMLESS LOOP", "4 seconds of the spell without start or end" },
+        { H_ADV_ALL, "SAVE ALL THREE", "short, medium and long at once" } };
     for (int i = 0; i < 4; ++i)
     {
         const juce::Rectangle<float> r(panel.getX() + 20, panel.getY() + 108 + (float) i * 70, panel.getWidth() - 40, 60);
@@ -443,7 +390,7 @@ void SpellEditor::drawAdvanced(juce::Graphics& g)
         g.drawText(k == 0 ? "OPEN" : "CHANGE", b, juce::Justification::centred, false);
     }
     g.setFont(cinzel(8.5f * 1.28f, 0.08f)); g.setColour(juce::Colour(130, 128, 122));
-    g.drawText("Every sound is made by the plugin itself: free to use in your games and projects.",
+    g.drawText("Every sound is made by the plugin itself, no samples inside.",
                juce::Rectangle<float>(panel.getX() + 20, panel.getBottom() - 40, panel.getWidth() - 40, 24), juce::Justification::centred, true);
 }
 
@@ -451,7 +398,25 @@ void SpellEditor::drawCombo(juce::Graphics& g)
 {
     using namespace lay;
     const int playing = proc.playingWhat();
-    const double clen = proc.comboLength();
+    const double clen = proc.comboLength(), view = viewSecs();
+    // ruler: a number every few seconds, a line down through the layers
+    {
+        const double big = view <= 10 ? 1 : view <= 20 ? 2 : 5, small = view <= 10 ? 0.25 : view <= 20 ? 0.5 : 1;
+        for (int k = 0; k * small <= view + 1e-6; ++k)
+        {
+            const double t = k * small; const float x = tx(t); const bool isBig = std::abs(t / big - std::round(t / big)) < 1e-6;
+            g.setColour(juce::Colour(150, 148, 140)); g.drawLine(x, RUL_Y + 26 - (isBig ? 8.0f : 4.0f), x, RUL_Y + 26, 1.0f);
+            if (!isBig) continue;
+            if (k > 0 && t < view - 1e-6) { g.setColour(juce::Colours::white.withAlpha(0.045f)); for (int i = 0; i < SpellProcessor::kLanes; ++i) g.drawLine(x, laneY(i) + 7, x, laneY(i) + LH - 7, 1.0f); }
+            g.setFont(cinzel(10.0f * 1.28f, 0.06f)); g.setColour(juce::Colour(205, 202, 194));
+            const bool first = k == 0, end = t > view - 1e-6;
+            g.drawText(first ? juce::String("0") : juce::String(juce::roundToInt(t)) + " s", juce::Rectangle<float>(first ? x + 5 : end ? x - 66 : x - 30, RUL_Y + 1, 60, 16), first ? juce::Justification::centredLeft : end ? juce::Justification::centredRight : juce::Justification::centred, false);
+        }
+        glowText(g, juce::String(juce::roundToInt(view)) + " SECONDS", HX + HW / 2, RUL_Y + 17, 10.5f, juce::Colour(214, 210, 200), 0.0f, 0.12f);
+        const juce::Colour zc(230, 225, 210);
+        if (hover == H_C_ZOOM_IN) drawStudGlow(g, HX + 20, RUL_Y + 13, 13, zc, 0.8f);
+        if (hover == H_C_ZOOM_OUT) drawStudGlow(g, HX + HW - 20, RUL_Y + 13, 13, zc, 0.8f);
+    }
     for (int i = 0; i < SpellProcessor::kLanes; ++i)
     {
         const float y = laneY(i);
@@ -467,26 +432,29 @@ void SpellEditor::drawCombo(juce::Graphics& g)
         { juce::Path d; d.addEllipse(HX + 15, y + 21, 10, 10); glowPath(g, d, c, 3.0f, true); }
         glowText(g, kSchoolTitle[juce::jlimit(0, 7, ln.req.school)], HX + 18, y + 54, 9.5f, c, 1.5f, 0.15f, true);
         g.setFont(cinzel(8.5f * 1.28f, 0.08f)); g.setColour(juce::Colour(190, 188, 180));
-        g.drawText(juce::String(sb::SpellRenderer::spellName(ln.req.school, ln.req.form)).toUpperCase() + "  .  " + SpellProcessor::tierName(ln.req.tier).toUpperCase(),
-                   juce::Rectangle<float>(HX + 18, y + 60, HW - 26, 16), juce::Justification::centredLeft, true);
-        if (ln.mute) { drawStudGlow(g, HX + 34, y + 104, 16, juce::Colour(255, 120, 90), 1.0f); glowText(g, "M", HX + 34, y + 109, 13, juce::Colour(255, 140, 110), 2, 0, false); }
-        if (ln.solo) { drawStudGlow(g, HX + 78, y + 104, 16, juce::Colour(255, 215, 120), 1.0f); glowText(g, "S", HX + 78, y + 109, 13, juce::Colour(255, 220, 140), 2, 0, false); }
-        if (hover == H_C_MUTE + i) drawStudGlow(g, HX + 34, y + 104, 16, c, 0.6f);
-        if (hover == H_C_SOLO + i) drawStudGlow(g, HX + 78, y + 104, 16, c, 0.6f);
+        g.drawText(juce::String(sb::SpellRenderer::powerName(ln.req.power)).toUpperCase() + " . " + SpellProcessor::tierName(ln.req.tier).toUpperCase(),
+                   juce::Rectangle<float>(HX + 18, y + 60, 112, 16), juce::Justification::centredLeft, true);
+        if (ln.mute) { drawStudGlow(g, HX + ST_M, y + ST_Y, 14, juce::Colour(255, 120, 90), 1.0f); glowText(g, "M", HX + ST_M, y + ST_Y + 4, 12, juce::Colour(255, 140, 110), 2, 0, false); }
+        if (ln.solo) { drawStudGlow(g, HX + ST_S, y + ST_Y, 14, juce::Colour(255, 215, 120), 1.0f); glowText(g, "S", HX + ST_S, y + ST_Y + 4, 12, juce::Colour(255, 220, 140), 2, 0, false); }
+        if (hover == H_C_MUTE + i) drawStudGlow(g, HX + ST_M, y + ST_Y, 14, c, 0.6f);
+        if (hover == H_C_SOLO + i) drawStudGlow(g, HX + ST_S, y + ST_Y, 14, c, 0.6f);
+        if (hover == H_C_DEL + i) drawStudGlow(g, HX + ST_X, y + ST_Y, 14, juce::Colour(255, 90, 70), 1.0f);
         drawKnobValue(g, HX + 165, y + 90, 22, (ln.volDb + 30.0f) / 36.0f, c);
         // the clip
         if (ln.snd)
         {
-            const float x0 = tx(ln.offset), x1 = std::min(TX1 - 2.0f, tx(ln.offset + ln.snd->seconds()));
+            const float x0 = std::min(TX1 - 24.0f, tx(ln.offset)), x1 = std::min(TX1 - 2.0f, tx(ln.offset + ln.snd->seconds()));
             const juce::Rectangle<float> r(x0 + 2, y + 10, std::max(20.0f, x1 - x0 - 4), LH - 20);
             g.setColour(c.withAlpha(hover == H_C_CLIP + i || pressed == H_C_CLIP + i ? 0.16f : 0.09f)); g.fillRoundedRectangle(r, 5);
             { juce::Path b; b.addRoundedRectangle(r.reduced(3), 5); glowPath(g, b, c, 3.0f, false, 1.4f); }
             const double pos = playing == 10 && clen > 0 ? (proc.playPosition() * clen - ln.offset) / ln.snd->seconds() : -1.0;
             drawWave(g, laneWaves[(size_t) i], juce::Rectangle<float>(r.getX() + 8, r.getY() + 30, tx(ln.offset + ln.snd->seconds()) - x0 - 16, r.getHeight() - 38), c, -1.0, r.getX(), r.getRight());
             juce::ignoreUnused(pos);
-            glowText(g, juce::String(sb::SpellRenderer::spellName(ln.req.school, ln.req.form)).toUpperCase() + "  .  " + SpellProcessor::tierName(ln.req.tier).toUpperCase(),
-                     r.getX() + 12, r.getY() + 22, 10.0f, c, 1.5f, 0.08f, true);
-            if (r.getWidth() > 60)
+            {
+                juce::Graphics::ScopedSaveState ss(g); g.reduceClipRegion(r.withTrimmedRight(26).getSmallestIntegerContainer());
+                glowText(g, SpellProcessor::soundName(ln.req).toUpperCase() + "  .  " + SpellProcessor::tierName(ln.req.tier).toUpperCase() + "  .  " + juce::String(ln.offset, 2) + " S", r.getX() + 12, r.getY() + 22, 10.0f, c, 1.5f, 0.08f, true);
+            }
+            if (r.getWidth() > 44)
             {
                 const float cx = r.getRight() - 16, cy = r.getY() + 16;
                 juce::Path p; p.startNewSubPath(cx - 5, cy - 5); p.lineTo(cx + 5, cy + 5); p.startNewSubPath(cx + 5, cy - 5); p.lineTo(cx - 5, cy + 5);
@@ -500,7 +468,7 @@ void SpellEditor::drawCombo(juce::Graphics& g)
     if (playing == 10 && clen > 0)
     {
         const float x = tx(proc.playPosition() * clen);
-        g.setColour(juce::Colours::white.withAlpha(0.9f)); g.drawLine(x, LY0 - 30, x, laneY(3) + LH, 1.6f);
+        g.setColour(juce::Colours::white.withAlpha(0.9f)); if (x <= TX1) g.drawLine(x, LY0 - 30, x, laneY(3) + LH, 1.6f);
     }
     {
         auto fmt = [](double t) { const int cs = (int) std::lround(t * 100.0); return juce::String(cs / 6000).paddedLeft('0', 2) + ":" + juce::String((cs / 100) % 60).paddedLeft('0', 2) + "." + juce::String(cs % 100).paddedLeft('0', 2); };
@@ -516,7 +484,7 @@ void SpellEditor::drawCombo(juce::Graphics& g)
         g.setColour(hc.withAlpha(pressed == code ? 0.12f : 0.06f)); g.fillPath(p);
         glowPath(g, p, hc, 2.0f, false, 1.2f);
     };
-    hov(H_C_BACK, { 1234, 36, 166, 44 }); hov(H_C_PLAY, { 44, 800, 210, 54 }); hov(H_C_STOP, { 284, 798, 104, 58 });
+    hov(H_C_BACK, { 1234, 36, 166, 44 }); hov(H_C_CLEAR, { 1038, 36, 166, 44 }); hov(H_C_PLAY, { 44, 800, 210, 54 }); hov(H_C_STOP, { 284, 798, 104, 58 });
     hov(H_C_MIX, { 868, 798, 250, 58 }); hov(H_C_LAYERS, { 1146, 798, 252, 58 });
     if (playing == 10) { juce::Path p; p.addRoundedRectangle(44, 800, 210, 54, 6); glowPath(g, p, juce::Colour(242, 204, 140), 3.0f, false, 1.4f); }
     if (status.isNotEmpty())
@@ -535,6 +503,9 @@ int SpellEditor::hitTest(juce::Point<float> p) const
     if (page == Page::Combo)
     {
         if (inRect(1226, 28, 182, 60)) return H_C_BACK;
+        if (inRect(1030, 28, 182, 60)) return H_C_CLEAR;
+        if (inCircle(HX + 20, RUL_Y + 13, 16)) return H_C_ZOOM_IN;
+        if (inCircle(HX + HW - 20, RUL_Y + 13, 16)) return H_C_ZOOM_OUT;
         if (inRect(34, 790, 230, 74)) return H_C_PLAY;
         if (inRect(276, 790, 120, 74)) return H_C_STOP;
         if (inRect(860, 790, 266, 74)) return H_C_MIX;
@@ -544,14 +515,15 @@ int SpellEditor::hitTest(juce::Point<float> p) const
             const float y = laneY(i);
             const auto ln = proc.getLane(i);
             if (!ln.used) continue;
-            if (inCircle(HX + 34, y + 104, 16)) return H_C_MUTE + i;
-            if (inCircle(HX + 78, y + 104, 16)) return H_C_SOLO + i;
+            if (inCircle(HX + ST_M, y + ST_Y, 17)) return H_C_MUTE + i;
+            if (inCircle(HX + ST_S, y + ST_Y, 17)) return H_C_SOLO + i;
+            if (inCircle(HX + ST_X, y + ST_Y, 17)) return H_C_DEL + i;
             if (inCircle(HX + 165, y + 90, 30)) return H_C_VOL + i;
             if (ln.snd)
             {
-                const float x0 = tx(ln.offset), x1 = std::min(TX1 - 2.0f, tx(ln.offset + ln.snd->seconds()));
+                const float x0 = std::min(TX1 - 24.0f, tx(ln.offset)), x1 = std::min(TX1 - 2.0f, tx(ln.offset + ln.snd->seconds()));
                 const juce::Rectangle<float> r(x0 + 2, y + 10, std::max(20.0f, x1 - x0 - 4), LH - 20);
-                if (r.getWidth() > 60 && inCircle(r.getRight() - 16, r.getY() + 16, 10)) return H_C_X + i;
+                if (r.getWidth() > 44 && inCircle(r.getRight() - 16, r.getY() + 16, 13)) return H_C_X + i;
                 if (r.contains(p)) return H_C_CLIP + i;
             }
         }
@@ -581,8 +553,7 @@ int SpellEditor::hitTest(juce::Point<float> p) const
             return H_SECTOR + best;
         }
     }
-    if (inCircle(PX + 58, SEL_Y + SEL_H / 2, 26)) return H_PREV;
-    if (inCircle(PX + PW - 58, SEL_Y + SEL_H / 2, 26)) return H_NEXT;
+    for (int k = 0; k < 2; ++k) if (inRect(swX(k), SEL_Y, SWW, SEL_H)) return H_POWER + k;
     if (inCircle(KNW, KNY, KR + 16)) return H_KNOB_W;
     if (inCircle(KNC, KNY, KR + 16)) return H_KNOB_C;
     if (inRect(PX + 20, CAST_Y - 2, PW - 40, 74)) return H_CAST;
@@ -593,6 +564,7 @@ int SpellEditor::hitTest(juce::Point<float> p) const
             if (inCircle(sx + SLOT_W / 2 + OFFS[j], BTN_Y, BTN_R + 2))
                 return (j == 0 ? H_SLOT_PLAY : j == 1 ? H_SLOT_NEW : j == 2 ? H_SLOT_DRAG : H_SLOT_ADD) + k;
         if (inRect(sx + 14, SLOT_Y + 38, SLOT_W - 28, 66)) return H_SLOT_WAVE + k;
+        if (inRect(sx + 13, SLOT_Y + 176, SLOT_W - 26, 48)) return H_SLOT_VARS + k;
     }
     if (inRect(PX + 22, BOT_Y, 216, 52)) return H_COMBO_BTN;
     if (inRect(PX + 248, BOT_Y, 216, 52)) return H_ADV_BTN;
@@ -612,6 +584,11 @@ void SpellEditor::mouseMove(const juce::MouseEvent& e)
         else if (h >= H_SLOT_DRAG && h < H_SLOT_DRAG + 3) say("drag onto a track, or click to save the file");
         else if (h >= H_SLOT_ADD && h < H_SLOT_ADD + 3) say("add this sound to COMBO");
         else if (h >= H_SLOT_NEW && h < H_SLOT_NEW + 3) say("make a new " + SpellProcessor::tierName(h - H_SLOT_NEW).toLowerCase() + " sound, the others stay");
+        else if (h >= H_SLOT_VARS && h < H_SLOT_VARS + 3) say("save this sound as 10 close variations");
+        else if (h == H_POWER) say("ordinary skills: short, medium and long");
+        else if (h == H_POWER + 1) say("ultimates: short, medium and long");
+        else if (h >= H_C_DEL && h < H_C_DEL + 4) say("delete this layer");
+        else if (h == H_C_ZOOM_OUT || h == H_C_ZOOM_IN) say("length of the timeline");
         else if (h == H_C_MIX || h == H_C_LAYERS) say("click to save, or drag onto your tracks");
         repaint();
     }
@@ -662,11 +639,12 @@ void SpellEditor::mouseDrag(const juce::MouseEvent& e)
     }
     if (pressed >= H_C_CLIP && pressed < H_C_CLIP + 4)
     {
-        double off = downOffset + (double) dx / (lay::TX1 - lay::TX0) * lay::SEC;
+        double off = downOffset + (double) dx / (lay::TX1 - lay::TX0) * viewSecs();
+        off = juce::jlimit(0.0, juce::jmin(SpellProcessor::kMaxOffset, viewSecs() * 0.97), off);
         off = std::round(off * 100.0) / 100.0;
         proc.setLaneOffset(pressed - H_C_CLIP, off);
         dragStarted = true;
-        say("starts at " + juce::String(juce::jlimit(0.0, 6.5, off), 2) + " s");
+        say("starts at " + juce::String(off, 2) + " s");
         return;
     }
     if (dragStarted || e.getDistanceFromDragStart() < 6) return;
@@ -686,9 +664,9 @@ void SpellEditor::mouseUp(const juce::MouseEvent& e)
     auto saved = [this](const juce::File& f) { if (f.existsAsFile()) say("saved  " + f.getFileName()); else say("could not save the file"); };
 
     if (h >= H_SECTOR && h < H_SECTOR + 8) { proc.setSchool(h - H_SECTOR); loadBackground(); say(juce::String(kSchoolTitle[h - H_SECTOR])); }
-    else if (h == H_PREV) proc.setSpell(proc.getSpell() - 1);
-    else if (h == H_NEXT) proc.setSpell(proc.getSpell() + 1);
-    else if (h == H_CAST) { proc.cast(); say("casting  " + proc.spellName().toUpperCase()); }
+    else if (h == H_POWER || h == H_POWER + 1) proc.setPower(h - H_POWER);
+    else if (h >= H_SLOT_VARS && h < H_SLOT_VARS + 3) saveVariations(h - H_SLOT_VARS);
+    else if (h == H_CAST) { proc.cast(); say("casting  " + proc.currentName().toUpperCase()); }
     else if (h >= H_SLOT_PLAY && h < H_SLOT_PLAY + 3) { const int k = h - H_SLOT_PLAY; if (proc.playingWhat() == k) proc.stop(); else proc.play(k); advTier = k; }
     else if (h >= H_SLOT_WAVE && h < H_SLOT_WAVE + 3) { const int k = h - H_SLOT_WAVE; if (proc.playingWhat() == k) proc.stop(); else proc.play(k); advTier = k; }
     else if (h >= H_SLOT_NEW && h < H_SLOT_NEW + 3) proc.reroll(h - H_SLOT_NEW);
@@ -696,23 +674,14 @@ void SpellEditor::mouseUp(const juce::MouseEvent& e)
     else if (h >= H_SLOT_ADD && h < H_SLOT_ADD + 3)
     {
         const int lane = proc.addToCombo(h - H_SLOT_ADD);
+        while (zoom < 3 && proc.comboLength() > viewSecs()) ++zoom; // it must fit on the timeline
         say(lane >= 0 ? "added to COMBO  -  layer " + juce::String(lane + 1) : juce::String("COMBO is full: remove a layer first"));
     }
     else if (h == H_COMBO_BTN) { page = Page::Combo; advOpen = false; proc.stop(); }
     else if (h == H_ADV_BTN || h == H_ADV_CLOSE) advOpen = !advOpen;
     else if (h >= H_ADV_TIER && h < H_ADV_TIER + 3) advTier = h - H_ADV_TIER;
     else if (h == H_ADV_PHASES) { const auto fs = proc.exportPhases(advTier); say(fs.isEmpty() ? juce::String("nothing to save yet") : "saved " + juce::String(fs.size()) + " phase files"); }
-    else if (h == H_ADV_VARS)
-    {
-        varsDone = 0; varsTotal = 10;
-        proc.exportVariationsAsync(advTier, 10, [safe](int done, int total, bool finished)
-        {
-            if (safe == nullptr) return;
-            safe->varsDone = finished ? -1 : done; safe->varsTotal = total;
-            if (finished) { safe->say("saved 10 variations"); safe->proc.getExportFolder().revealToUser(); }
-            safe->repaint();
-        });
-    }
+    else if (h == H_ADV_VARS) saveVariations(advTier);
     else if (h == H_ADV_LOOP) saved(proc.exportLoop(advTier, 4.0));
     else if (h == H_ADV_ALL) { const auto fs = proc.exportAllThree(); say("saved " + juce::String(fs.size()) + " files"); }
     else if (h == H_ADV_OPEN) { proc.getExportFolder().createDirectory(); proc.getExportFolder().revealToUser(); }
@@ -731,10 +700,28 @@ void SpellEditor::mouseUp(const juce::MouseEvent& e)
     else if (h == H_C_STOP) proc.stop();
     else if (h == H_C_MIX) { const auto f = proc.exportComboMix(); saved(f); if (f.existsAsFile()) f.revealToUser(); }
     else if (h == H_C_LAYERS) { const auto fs = proc.exportComboLayers(); say("saved " + juce::String(fs.size()) + " layer files"); if (!fs.isEmpty()) fs[0].revealToUser(); }
-    else if (h >= H_C_X && h < H_C_X + 4) proc.removeLane(h - H_C_X);
+    else if (h >= H_C_X && h < H_C_X + 4) { proc.removeLane(h - H_C_X); say("layer deleted"); }
+    else if (h >= H_C_DEL && h < H_C_DEL + 4) { proc.removeLane(h - H_C_DEL); say("layer deleted"); }
+    else if (h == H_C_CLEAR) { proc.stop(); proc.clearCombo(); say("COMBO is empty"); }
+    else if (h == H_C_ZOOM_OUT) zoom = juce::jmin(3, zoom + 1);
+    else if (h == H_C_ZOOM_IN) zoom = juce::jmax(0, zoom - 1);
     else if (h >= H_C_MUTE && h < H_C_MUTE + 4) { const auto ln = proc.getLane(h - H_C_MUTE); proc.setLaneMute(h - H_C_MUTE, !ln.mute); }
     else if (h >= H_C_SOLO && h < H_C_SOLO + 4) { const auto ln = proc.getLane(h - H_C_SOLO); proc.setLaneSolo(h - H_C_SOLO, !ln.solo); }
     repaint();
+}
+
+void SpellEditor::saveVariations(int slot)
+{
+    if (varsDone >= 0) { say("still saving the previous ones"); return; }
+    varsDone = 0; varsTotal = 10; varsSlot = slot; advTier = slot;
+    juce::Component::SafePointer<SpellEditor> safe(this);
+    proc.exportVariationsAsync(slot, 10, [safe](int done, int total, bool finished, juce::File folder)
+    {
+        if (safe == nullptr) return;
+        safe->varsDone = finished ? -1 : done; safe->varsTotal = total;
+        if (finished) { if (folder.isDirectory()) { safe->say("saved 10 variations"); folder.revealToUser(); } else safe->say("could not save the files"); }
+        safe->repaint();
+    });
 }
 
 void SpellEditor::mouseDoubleClick(const juce::MouseEvent& e)

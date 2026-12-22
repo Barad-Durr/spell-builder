@@ -7,7 +7,7 @@
 #include <mutex>
 #include "SpellSynth.h"
 
-// Spell Builder: an instrument. Choose a school and a spell, press CAST, get three sounds (QUICK, NORMAL, ULTIMATE).
+// Spell Builder: an instrument. Choose a school, SPELL or ULTIMATE, press CAST, get three sounds (SHORT, MEDIUM, LONG).
 class SpellProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -36,11 +36,11 @@ public:
 
     // ---- what the user picks
     int getSchool() const { return school; }
-    int getSpell() const { return spell; }
+    int getPower() const { return power; }          // 0 = spell, 1 = ultimate
     float getWeight() const { return weight; }
     float getCharacter() const { return character; }
     void setSchool(int s);
-    void setSpell(int f);
+    void setPower(int p);
     void setWeight(float w) { weight = juce::jlimit(0.0f, 1.0f, w); }
     void setCharacter(float c) { character = juce::jlimit(0.0f, 1.0f, c); }
     void knobsChanged(); // re-make the three sounds with the same seeds (called when a knob is let go)
@@ -63,6 +63,8 @@ public:
     Lane getLane(int i) const;
     int  addToCombo(int slot);    // returns the layer it went to, or -1 when all four are full
     void removeLane(int i);
+    void clearCombo();
+    static constexpr double kMaxOffset = 56.0;
     void setLaneOffset(int i, double sec);
     void setLaneVol(int i, float db);
     void setLaneMute(int i, bool m);
@@ -77,12 +79,14 @@ public:
     juce::File exportSlot(int k);                      // one WAV, returns the file (or a non-existing File on failure)
     juce::File exportComboMix();
     juce::Array<juce::File> exportComboLayers();
-    juce::Array<juce::File> exportPhases(int k);       // CHARGE / CAST / FLIGHT / IMPACT as separate files
-    void exportVariationsAsync(int k, int count, std::function<void(int done, int total, bool finished)> progress);
+    juce::Array<juce::File> exportPhases(int k);       // CHARGE / CAST / BODY / TAIL as separate files
+    // close variations of the sound in the slot (same recipe, slightly different every time): made for random containers
+    void exportVariationsAsync(int k, int count, std::function<void(int done, int total, bool finished, juce::File folder)> progress);
     juce::File exportLoop(int k, double seconds);
     juce::Array<juce::File> exportAllThree();
     static juce::String tierName(int t) { return sb::SpellRenderer::tierName(t); }
-    juce::String spellName() const { return sb::SpellRenderer::spellName(school, spell); }
+    static juce::String soundName(const sb::SpellRequest& q) { return juce::String(sb::SpellRenderer::schoolName(q.school)) + " " + sb::SpellRenderer::powerName(q.power); }
+    juce::String currentName() const { return juce::String(sb::SpellRenderer::schoolName(school)) + " " + sb::SpellRenderer::powerName(power); }
 
 private:
     void timerCallback() override;
@@ -94,8 +98,9 @@ private:
     void keepAlive(const std::shared_ptr<const sb::SpellSound>& s);
     sb::SpellRequest requestFor(int tier, uint64_t seed) const;
     static uint64_t newSeed();
+    static juce::String fileBase(const sb::SpellRequest& q);
 
-    int school = sb::FIRE, spell = sb::PROJECTILE;
+    int school = sb::FIRE, power = 0;
     float weight = 0.5f, character = 0.4f;
     double renderSr = 48000.0;
 

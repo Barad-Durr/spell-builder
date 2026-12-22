@@ -8,7 +8,7 @@ endif()
 # Windows: link the C++ runtime statically, so users do not need to install anything extra
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-project(SpellBuilder VERSION 1.0.0)
+project(SpellBuilder VERSION 1.1.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
