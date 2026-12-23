@@ -23,16 +23,13 @@ inline float laneY(int i) { return LY0 + (float) i * (LH + LG); }
 }
 float SpellEditor::tx(double t) const { return lay::TX0 + (lay::TX1 - lay::TX0) * (float) (t / viewSecs()); }
 
-static const char* kSchoolTitle[8] = { "PYROMANCY", "STORMCALLING", "ARCANA", "DIVINITY", "CRYOMANCY", "GEOMANCY", "NECROMANCY", "DRUIDRY" };
-static const char* kSchoolKey[8] = { "FIRE", "LIGHTNING", "ARCANE", "HOLY", "ICE", "EARTH", "DARK", "NATURE" };
+// the two halves of the seal: 0 = LIGHT (left, the sun), 1 = DARK (right, the eclipse)
+static const char* kSideTitle[2] = { "LIGHT MAGIC", "DARK MAGIC" };
+static const char* kSideKey[2] = { "LIGHT", "DARK" };
+static int sideOf(int school) { return school == sb::DARK ? 1 : 0; }
+static int schoolOf(int side) { return side == 1 ? sb::DARK : sb::LIGHT; }
 
-juce::Colour SpellEditor::accOf(int s)
-{
-    static const float c[8][3] = { { 1.0f, 0.42f, 0.12f }, { 0.62f, 0.48f, 1.0f }, { 1.0f, 0.36f, 0.88f }, { 1.0f, 0.82f, 0.40f },
-                                   { 0.45f, 0.90f, 1.0f }, { 0.95f, 0.60f, 0.25f }, { 0.30f, 1.0f, 0.62f }, { 0.62f, 0.95f, 0.28f } };
-    const int k = juce::jlimit(0, 7, s);
-    return juce::Colour::fromFloatRGBA(c[k][0], c[k][1], c[k][2], 1.0f);
-}
+juce::Colour SpellEditor::accOf(int s) { return sideOf(s) == 1 ? juce::Colour::fromFloatRGBA(1.0f, 0.16f, 0.20f, 1.0f) : juce::Colour::fromFloatRGBA(1.0f, 0.80f, 0.36f, 1.0f); }
 juce::Colour SpellEditor::acc() const { return accOf(proc.getSchool()); }
 
 SpellEditor::SpellEditor(SpellProcessor& p) : AudioProcessorEditor(&p), proc(p)
@@ -55,7 +52,7 @@ void SpellEditor::loadBackground()
     if (s == bgSchool && bgFull.isValid()) return;
     bgSchool = s;
     int size = 0;
-    const juce::String name = juce::String("static_") + kSchoolKey[s] + "_jpg";
+    const juce::String name = juce::String("static_") + kSideKey[sideOf(s)] + "_jpg";
     if (const char* data = BinaryData::getNamedResource(name.toRawUTF8(), size))
         bgFull = juce::ImageFileFormat::loadFrom(data, (size_t) size);
     rebuildScaled();
@@ -224,13 +221,13 @@ void SpellEditor::drawMain(juce::Graphics& g)
     const auto c = acc();
     const int school = proc.getSchool();
     // hovered sector of the seal
-    if (hover >= H_SECTOR && hover < H_SECTOR + 8 && hover - H_SECTOR != school)
+    if (hover >= H_SECTOR && hover < H_SECTOR + 2 && schoolOf(hover - H_SECTOR) != school)
     {
         const int i = hover - H_SECTOR;
-        const float a0 = juce::degreesToRadians(-112.5f + 45.0f * (float) i - 22.5f) + juce::MathConstants<float>::halfPi;
-        juce::Path seg; seg.addPieSegment(MED_X - 362, MED_Y - 362, 724, 724, a0, a0 + juce::degreesToRadians(45.0f), 270.0f / 362.0f);
-        g.setColour(accOf(i).withAlpha(0.13f)); g.fillPath(seg);
-        g.setColour(accOf(i).withAlpha(0.45f)); g.strokePath(seg, juce::PathStrokeType(1.2f));
+        const float a0 = i == 0 ? juce::MathConstants<float>::pi : 0.0f;
+        juce::Path seg; seg.addPieSegment(MED_X - 362, MED_Y - 362, 724, 724, a0, a0 + juce::MathConstants<float>::pi, 270.0f / 362.0f);
+        g.setColour(accOf(schoolOf(i)).withAlpha(0.13f)); g.fillPath(seg);
+        g.setColour(accOf(schoolOf(i)).withAlpha(0.45f)); g.strokePath(seg, juce::PathStrokeType(1.2f));
     }
     // SPELL | ULTIMATE
     for (int k = 0; k < 2; ++k)
@@ -317,7 +314,7 @@ void SpellEditor::drawMain(juce::Graphics& g)
     }
     if (advOpen) drawAdvanced(g);
     g.setFont(cinzel(8.5f * 1.28f, 0.14f)); g.setColour(juce::Colour(105, 103, 98));
-    g.drawText("BUILD 3", juce::Rectangle<float>(164, 861, 90, 14), juce::Justification::centredLeft, false);
+    g.drawText("BUILD 4", juce::Rectangle<float>(164, 861, 90, 14), juce::Justification::centredLeft, false);
     // status line (bottom left, above the hint)
     if (status.isNotEmpty())
     {
@@ -430,7 +427,7 @@ void SpellEditor::drawCombo(juce::Graphics& g)
         const auto c = accOf(ln.req.school);
         // header: who is on this layer
         { juce::Path d; d.addEllipse(HX + 15, y + 21, 10, 10); glowPath(g, d, c, 3.0f, true); }
-        glowText(g, kSchoolTitle[juce::jlimit(0, 7, ln.req.school)], HX + 18, y + 54, 9.5f, c, 1.5f, 0.15f, true);
+        glowText(g, kSideTitle[sideOf(ln.req.school)], HX + 18, y + 54, 9.5f, c, 1.5f, 0.15f, true);
         g.setFont(cinzel(8.5f * 1.28f, 0.08f)); g.setColour(juce::Colour(190, 188, 180));
         g.drawText(juce::String(sb::SpellRenderer::powerName(ln.req.power)).toUpperCase() + " . " + SpellProcessor::tierName(ln.req.tier).toUpperCase(),
                    juce::Rectangle<float>(HX + 18, y + 60, 112, 16), juce::Justification::centredLeft, true);
@@ -545,12 +542,9 @@ int SpellEditor::hitTest(juce::Point<float> p) const
     // the seal
     {
         const float dx = p.x - MED_X, dy = p.y - MED_Y, r = std::sqrt(dx * dx + dy * dy);
-        if (r > 262 && r < 414)
+        if (r > 262 && r < 420)
         {
-            float a = juce::radiansToDegrees(std::atan2(dy, dx)); // screen angle, y down
-            int best = 0; float bd = 1e9f;
-            for (int i = 0; i < 8; ++i) { float d = std::fmod(std::abs(a - (-112.5f + 45.0f * (float) i)) + 720.0f, 360.0f); d = std::min(d, 360.0f - d); if (d < bd) { bd = d; best = i; } }
-            return H_SECTOR + best;
+            return H_SECTOR + (dx < 0 ? 0 : 1);
         }
     }
     for (int k = 0; k < 2; ++k) if (inRect(swX(k), SEL_Y, SWW, SEL_H)) return H_POWER + k;
@@ -580,7 +574,7 @@ void SpellEditor::mouseMove(const juce::MouseEvent& e)
         hover = h;
         setMouseCursor(h == H_NONE ? juce::MouseCursor::NormalCursor
                        : (h == H_SLOT_DRAG || (h >= H_C_CLIP && h < H_C_CLIP + 4)) ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::PointingHandCursor);
-        if (h >= H_SECTOR && h < H_SECTOR + 8) say(juce::String(kSchoolTitle[h - H_SECTOR]) + "  -  click to choose");
+        if (h >= H_SECTOR && h < H_SECTOR + 2) say(juce::String(kSideTitle[h - H_SECTOR]) + "  -  click to choose");
         else if (h >= H_SLOT_DRAG && h < H_SLOT_DRAG + 3) say("drag onto a track, or click to save the file");
         else if (h >= H_SLOT_ADD && h < H_SLOT_ADD + 3) say("add this sound to COMBO");
         else if (h >= H_SLOT_NEW && h < H_SLOT_NEW + 3) say("make a new " + SpellProcessor::tierName(h - H_SLOT_NEW).toLowerCase() + " sound, the others stay");
@@ -663,7 +657,7 @@ void SpellEditor::mouseUp(const juce::MouseEvent& e)
     juce::Component::SafePointer<SpellEditor> safe(this);
     auto saved = [this](const juce::File& f) { if (f.existsAsFile()) say("saved  " + f.getFileName()); else say("could not save the file"); };
 
-    if (h >= H_SECTOR && h < H_SECTOR + 8) { proc.setSchool(h - H_SECTOR); loadBackground(); say(juce::String(kSchoolTitle[h - H_SECTOR])); }
+    if (h >= H_SECTOR && h < H_SECTOR + 2) { proc.setSchool(schoolOf(h - H_SECTOR)); loadBackground(); say(juce::String(kSideTitle[h - H_SECTOR])); }
     else if (h == H_POWER || h == H_POWER + 1) proc.setPower(h - H_POWER);
     else if (h >= H_SLOT_VARS && h < H_SLOT_VARS + 3) saveVariations(h - H_SLOT_VARS);
     else if (h == H_CAST) { proc.cast(); say("casting  " + proc.currentName().toUpperCase()); }

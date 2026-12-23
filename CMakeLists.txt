@@ -8,7 +8,7 @@ endif()
 # Windows: link the C++ runtime statically, so users do not need to install anything extra
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-project(SpellBuilder VERSION 1.2.0)
+project(SpellBuilder VERSION 1.3.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,14 +55,8 @@ juce_add_plugin(SpellBuilder
 
 juce_add_binary_data(SpellAssets SOURCES
     assets/Cinzel-Bold.ttf
-    assets/static_FIRE.jpg
-    assets/static_LIGHTNING.jpg
-    assets/static_ARCANE.jpg
-    assets/static_HOLY.jpg
-    assets/static_ICE.jpg
-    assets/static_EARTH.jpg
+    assets/static_LIGHT.jpg
     assets/static_DARK.jpg
-    assets/static_NATURE.jpg
     assets/static_COMBO.jpg)
 
 target_sources(SpellBuilder PRIVATE

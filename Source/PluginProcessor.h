@@ -7,7 +7,7 @@
 #include <mutex>
 #include "SpellSynth.h"
 
-// Spell Builder: an instrument. Choose a school, SPELL or ULTIMATE, press CAST, get three sounds (SHORT, MEDIUM, LONG).
+// Spell Builder: an instrument. Choose a side, LIGHT or DARK, SPELL or ULTIMATE, press CAST, get three sounds (SHORT, MEDIUM, LONG).
 class SpellProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -100,7 +100,7 @@ private:
     static uint64_t newSeed();
     static juce::String fileBase(const sb::SpellRequest& q);
 
-    int school = sb::FIRE, power = 0;
+    int school = sb::LIGHT, power = 0;
     float weight = 0.5f, character = 0.4f;
     double renderSr = 48000.0;
 

@@ -141,9 +141,12 @@ void SpellProcessor::timerCallback()
 }
 
 // ------------------------------------------------------------------ picking
+// projects saved with the old eight schools open on the nearest side
+static int sideFor(int s) { return s == sb::LIGHT || s == sb::HOLY || s == sb::NATURE || s == sb::ARCANE ? sb::LIGHT : sb::DARK; }
+
 void SpellProcessor::setSchool(int s)
 {
-    s = juce::jlimit(0, 7, s);
+    s = sideFor(s);
     if (s == school) return;
     school = s;
     knobsChanged();
@@ -518,7 +521,7 @@ void SpellProcessor::setStateInformation(const void* data, int sizeInBytes)
     std::array<uint64_t, 3> s;
     {
         std::lock_guard<std::mutex> l(dataLock);
-        school = juce::jlimit(0, 7, x->getIntAttribute("school", school));
+        school = sideFor(x->getIntAttribute("school", school));
         power = juce::jlimit(0, 1, x->getIntAttribute("power", 0));
         weight = (float) juce::jlimit(0.0, 1.0, x->getDoubleAttribute("weight", weight));
         character = (float) juce::jlimit(0.0, 1.0, x->getDoubleAttribute("character", character));
@@ -538,7 +541,7 @@ void SpellProcessor::setStateInformation(const void* data, int sizeInBytes)
             ln.used = e->getIntAttribute("used") != 0;
             if (ln.used)
             {
-                ln.req.school = e->getIntAttribute("school"); ln.req.power = e->getIntAttribute("power", 0); ln.req.tier = e->getIntAttribute("tier");
+                ln.req.school = sideFor(e->getIntAttribute("school")); ln.req.power = e->getIntAttribute("power", 0); ln.req.tier = e->getIntAttribute("tier");
                 ln.req.weight = e->getDoubleAttribute("weight", 0.5); ln.req.character = e->getDoubleAttribute("character", 0.4);
                 ln.req.seed = (uint64_t) e->getStringAttribute("seed").getHexValue64();
                 ln.offset = juce::jlimit(0.0, kMaxOffset, e->getDoubleAttribute("offset")); ln.volDb = (float) e->getDoubleAttribute("vol");
