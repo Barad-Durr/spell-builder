@@ -317,7 +317,7 @@ void SpellEditor::drawMain(juce::Graphics& g)
     }
     if (advOpen) drawAdvanced(g);
     g.setFont(cinzel(8.5f * 1.28f, 0.14f)); g.setColour(juce::Colour(105, 103, 98));
-    g.drawText("BUILD 2", juce::Rectangle<float>(164, 861, 90, 14), juce::Justification::centredLeft, false);
+    g.drawText("BUILD 3", juce::Rectangle<float>(164, 861, 90, 14), juce::Justification::centredLeft, false);
     // status line (bottom left, above the hint)
     if (status.isNotEmpty())
     {

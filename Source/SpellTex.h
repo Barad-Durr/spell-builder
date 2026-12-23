@@ -25,10 +25,10 @@ inline Buf texture(double sr, double len, int id, const TexOpt& o, Rng& g)
     const double cr = 1000.0; const int hop = std::max(1, (int) std::lround(sr / cr)); const int m = n / hop + 3;
     static const double me[11] = { 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 500 };
     // one smooth random process with the given modulation spectrum
-    auto process = [&](const float* mod)
+    auto process = [&](const float* mod, bool own)
     {
-        std::vector<double> z((size_t) m, 0.0); double tot = 0; for (int k = 0; k < 10; ++k) tot += mod[k];
-        for (int k = 0; k < 10; ++k)
+        std::vector<double> z((size_t) m, 0.0); double tot = 0; const int kn = own ? 5 : 10; for (int k = 0; k < kn; ++k) tot += mod[k]; // a band on its own may only drift slowly: fast flutter belongs to all bands together, or it chirps
+        for (int k = 0; k < kn; ++k)
         {
             const double rate = std::min(cr * 0.9, std::sqrt(me[k] * me[k + 1]) * 2.2 * o.speed), a = std::sqrt(mod[k] / std::max(1e-6, tot)) * 1.18;
             double p0 = g.gauss(), p1 = g.gauss(), p2 = g.gauss(), p3 = g.gauss(), ph = g.uni();
@@ -42,7 +42,7 @@ inline Buf texture(double sr, double len, int id, const TexOpt& o, Rng& g)
         return z;
     };
     static const double zq[7] = { -1.645, -0.674, 0.0, 0.674, 1.282, 1.881, 2.576 };
-    std::vector<double> sh[3]; for (auto& s : sh) s = process(D.mod[1]);
+    std::vector<double> sh[3]; for (auto& s : sh) s = process(D.mod[1], false);
     Buf out((size_t) n, 0.0);
     std::vector<double> env((size_t) m);
     for (int b = 0; b < kTexBands; ++b)
@@ -51,7 +51,7 @@ inline Buf texture(double sr, double len, int id, const TexOpt& o, Rng& g)
         if (fc > sr * 0.42 || fc < 25 || fc < o.lo || fc > o.hi || D.lev[b] < -58) continue;
         double res = 1.0; for (int k = 0; k < 3; ++k) res -= D.load[b][k] * D.load[b][k];
         res = std::sqrt(std::max(0.02, res));
-        const auto own = process(D.mod[b < 9 ? 0 : (b < 18 ? 1 : 2)]);
+        const auto own = process(D.mod[b < 9 ? 0 : (b < 18 ? 1 : 2)], true);
         const double oct = std::log2(fc / 1000.0); double pw = 0;
         for (int i = 0; i < m; ++i)
         {
